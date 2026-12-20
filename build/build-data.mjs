@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import zlib from 'node:zlib';
+import readline from 'node:readline';
 import { createRequire } from 'node:module';
 import { encodeLegalities, symFile } from '../js/local-search.js';
 
@@ -56,13 +57,25 @@ const getJSON = async (url) => (await fetchRetry(url)).json();
 /** Parcourt un tableau JSON énorme sans le charger en mémoire. */
 async function* streamItems(source) {
   let input;
-  if (LOCAL) input = fs.createReadStream(path.join(LOCAL, source));
+  if (LOCAL) {
+    input = fs.createReadStream(path.join(LOCAL, source));
+    if (source.endsWith('.gz')) input = input.pipe(zlib.createGunzip());
+  }
   else {
     const res = await fetchRetry(source);
     input = Readable.fromWeb(res.body);
     // Fichier compressé servi tel quel (sans Content-Encoding) : on le décompresse
     const gz = /\.gz(\?|$)/.test(source) || /gzip/.test(res.headers.get('content-type') || '');
     if (gz && !res.headers.get('content-encoding')) input = input.pipe(zlib.createGunzip());
+  }
+  // JSON Lines (un objet par ligne, format actuel des fichiers bulk) ou tableau JSON classique
+  if (/\.jsonl(\.gz)?(\?|$)/.test(source)) {
+    const rl = readline.createInterface({ input, crlfDelay: Infinity });
+    for await (const line of rl) {
+      const t = line.trim();
+      if (t) yield JSON.parse(t);
+    }
+    return;
   }
   const pipeline = chain([input, parser(), streamArray()]);
   for await (const { value } of pipeline) yield value;
@@ -138,14 +151,13 @@ async function main() {
 
   // 1. Index des fichiers bulk
   let src;
-  if (LOCAL) src = { oracle: 'oracle.json', all: 'all.json', rulings: 'rulings.json' };
+  if (LOCAL) src = fs.existsSync(path.join(LOCAL, 'oracle.jsonl.gz')) ? { oracle: 'oracle.jsonl.gz', all: 'all.jsonl.gz', rulings: 'rulings.jsonl.gz' } : { oracle: 'oracle.json', all: 'all.json', rulings: 'rulings.json' };
   else {
     log('Index des fichiers bulk…');
     const bulk = await getJSON('https://api.scryfall.com/bulk-data');
     const items = bulk.data || bulk;
-    log('  Exemple d\u2019entrée :', JSON.stringify(items[0]).slice(0, 600));
-    const linkOf = (b) => b.download_uri || b.download_url || b.uri_download || b.url
-      || Object.values(b).find((v) => typeof v === 'string' && /^https:\/\/.*\.json(\.gz)?(\?.*)?$/.test(v));
+    const linkOf = (b) => b.jsonl_download_uri || b.download_uri || b.download_url || b.uri_download || b.url
+      || Object.values(b).find((v) => typeof v === 'string' && /^https:\/\/.*\.jsonl?(\.gz)?(\?.*)?$/.test(v));
     const uri = (type) => {
       const b = items.find((x) => x.type === type);
       const u = b && linkOf(b);
@@ -153,7 +165,7 @@ async function main() {
       return u;
     };
     src = { oracle: uri('oracle_cards'), all: uri('all_cards'), rulings: uri('rulings') };
-    for (const b of items) log(`  ${b.type}: ${((b.size ?? b.compressed_size ?? 0) / 1e6).toFixed(0)} Mo → ${linkOf(b)}`);
+    for (const b of items) log(`  ${b.type}: ${((b.compressed_size ?? b.size ?? 0) / 1e6).toFixed(0)} Mo compressés → ${linkOf(b)}`);
   }
 
   // 2. Une carte par oracle_id
@@ -203,7 +215,7 @@ async function main() {
   log('Éditions…');
   const setsRaw = LOCAL ? JSON.parse(fs.readFileSync(path.join(LOCAL, 'sets.json'), 'utf8')) : await getJSON('https://api.scryfall.com/sets');
   const icons = new Map();
-  const sets = setsRaw.data.map((s) => {
+  const sets = (setsRaw.data || setsRaw).map((s) => {
     const base = s.icon_svg_uri ? path.basename(new URL(s.icon_svg_uri).pathname) : null;
     if (base) icons.set(base, s.icon_svg_uri);
     return strip({ code: s.code, name: s.name, icon: base ? `data/sets/${base}` : undefined, released: s.released_at, type: s.set_type, count: s.card_count, parent: s.parent_set_code, digital: s.digital || undefined });
@@ -215,7 +227,7 @@ async function main() {
   const symRaw = LOCAL ? JSON.parse(fs.readFileSync(path.join(LOCAL, 'symbology.json'), 'utf8')) : await getJSON('https://api.scryfall.com/symbology');
   const symbols = [];
   const symDownloads = [];
-  for (const s of symRaw.data) {
+  for (const s of (symRaw.data || symRaw)) {
     if (!s.svg_uri) continue;
     const file = `${symFile(s.symbol.slice(1, -1))}.svg`;
     symbols.push({ symbol: s.symbol, svg_uri: `data/symbols/${file}`, english: s.english });
