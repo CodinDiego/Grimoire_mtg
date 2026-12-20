@@ -1,0 +1,147 @@
+# Construit les applications hors ligne de Grimoire et les publie dans « Releases ».
+#   - Déclenchement manuel : onglet Actions → « Applications Windows et Android » → Run workflow
+#   - Ou en poussant un tag : git tag v1.1.0 && git push origin v1.1.0
+# Chaque construction télécharge la base de cartes la plus récente.
+name: Applications Windows et Android
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apps
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
+
+jobs:
+  data:
+    name: Base de cartes
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dépendances de construction
+        working-directory: build
+        run: npm install --no-audit --no-fund
+      - name: Télécharger et compacter les données (cartes, textes FR, règles, miniatures)
+        run: node build/build-data.mjs --out data --concurrency 12
+      - name: Assembler l'application hors ligne
+        run: node build/assemble.mjs --data data --out www
+      - name: Archiver
+        run: |
+          tar -cf www.tar www
+          du -sh www www.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: www
+          path: www.tar
+          retention-days: 3
+          compression-level: 0
+
+  android:
+    name: APK Android
+    needs: data
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - uses: actions/download-artifact@v4
+        with:
+          name: www
+      - name: Préparer le projet Capacitor
+        working-directory: mobile
+        env:
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export APP_VERSION="${VERSION#v}"
+          tar -xf ../www.tar -C .
+          npm install --no-audit --no-fund
+          npx cap add android
+          ./setup-android.sh
+          npx cap sync android
+      - name: Compiler l'APK
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon -Dorg.gradle.jvmargs=-Xmx4g
+          mkdir -p ../../out
+          cp app/build/outputs/apk/debug/app-debug.apk "../../out/Grimoire-${VERSION#v}.apk"
+          ls -lh ../../out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/*.apk
+          compression-level: 0
+
+  windows:
+    name: Installateur Windows
+    needs: data
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: www
+      - name: Extraire l'application
+        run: tar -xf www.tar
+      - name: Construire l'installateur
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm pkg set version="${VERSION#v}"
+          npx electron-builder --win nsis --x64 --publish never
+          ls -lh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: desktop/dist/*.exe
+          compression-level: 0
+
+  release:
+    name: Publication
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: out
+      - run: ls -lh out
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.VERSION) }}
+          name: Grimoire ${{ env.VERSION }}
+          files: out/*
+          body: |
+            Applications hors ligne de Grimoire, avec la base de cartes téléchargée le jour de la construction.
+
+            - **Windows** : `Grimoire-Setup-….exe` — lancez l'installateur. Windows peut afficher « Windows a protégé votre ordinateur » (application non signée) : « Informations complémentaires » → « Exécuter quand même ».
+            - **Android** : `Grimoire-….apk` — ouvrez le fichier sur le téléphone et autorisez l'installation depuis cette source.

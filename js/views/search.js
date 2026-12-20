@@ -1,12 +1,20 @@
 import { searchWithFallback, api, getSets } from '../api.js';
-import { esc, loader, errorBox, $, $$ } from '../ui.js';
+import { esc, loader, errorBox, symUrl, $, $$ } from '../ui.js';
+import { OFFLINE } from '../config.js';
+import { detectKeyword } from '../local-search.js';
 import { buildQuery, LANGS, ORDERS, DIRS, UNIQUES, RARITIES, CARD_TYPES, COLORS, COLOR_MODES, LEGALITY_FORMATS } from '../logic.js';
 import { renderCards, bindCardActions } from '../components.js';
 import { prefs } from '../store.js';
 
 const FIELDS = ['q', 'colors', 'cmode', 'cid', 'ctype', 'type', 'text', 'mvmin', 'mvmax', 'rarity', 'set', 'format',
   'powmin', 'toumin', 'eurmax', 'artist', 'lang', 'unique', 'order', 'dir', 'view'];
-const DEFAULTS = { cmode: '>=', unique: 'cards', order: 'name', dir: 'auto' };
+const DEFAULTS = { cmode: '>=', unique: 'cards', order: OFFLINE ? 'relevance' : 'name', dir: 'auto' };
+const ORDER_LIST = OFFLINE
+  ? [['relevance', 'Pertinence'], ...ORDERS.filter(([k]) => !['eur', 'usd', 'tix', 'penny'].includes(k))]
+  : ORDERS;
+const QUERY_HINT = OFFLINE
+  ? 'Nom, mot-clé (Contact mortel) ou texte (exilez toutes les créatures)'
+  : 'Nom (toute langue), mot-clé ou syntaxe Scryfall';
 
 const opt = (list, value) => list.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value) ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
@@ -46,16 +54,16 @@ export async function searchView(main, { qs }, ctx) {
         <button type="button" class="icon-btn" data-toggle-filters aria-label="Fermer les filtres">✕</button>
       </div>
       <label>Recherche libre
-        <input name="q" value="${esc(p.q || '')}" placeholder="Nom (toute langue) ou syntaxe Scryfall" enterkeyhint="search">
+        <input name="q" value="${esc(p.q || '')}" placeholder="${esc(QUERY_HINT)}" enterkeyhint="search">
       </label>
-      <label>Langue des cartes
+      ${OFFLINE ? '' : `<label>Langue des cartes
         <select name="lang">${opt(LANGS.map((l) => [l.code, l.label]), p.lang || '')}</select>
-      </label>
+      </label>`}
 
       <fieldset><legend>Couleurs</legend>
         <div class="color-picks">
           ${COLORS.map(([c, l]) => `<label class="pick" title="${l}"><input type="checkbox" name="color" value="${c}" ${colors.has(c) ? 'checked' : ''}>
-            <img class="ms" src="https://svgs.scryfall.io/card-symbols/${c.toUpperCase()}.svg" alt="${l}"></label>`).join('')}
+            <img class="ms" src="${symUrl(c.toUpperCase())}" alt="${l}"></label>`).join('')}
         </div>
         <select name="cmode" aria-label="Mode de comparaison des couleurs">${opt(COLOR_MODES, p.cmode)}</select>
         <label class="check"><input type="checkbox" name="cid" value="1" ${p.cid === '1' ? 'checked' : ''}> Identité couleur (Commander)</label>
@@ -67,7 +75,7 @@ export async function searchView(main, { qs }, ctx) {
       <label>Sous-type ou autre type <small>(en anglais, « -elf » pour exclure)</small>
         <input name="type" value="${esc(p.type || '')}" placeholder="dragon, equipment…">
       </label>
-      <label>Texte de règles <small>(Oracle, en anglais)</small>
+      <label>Texte de règles <small>${OFFLINE ? '(français ou anglais)' : '(Oracle, en anglais)'}</small>
         <input name="text" value="${esc(p.text || '')}" placeholder="draw a card">
       </label>
 
@@ -95,9 +103,9 @@ export async function searchView(main, { qs }, ctx) {
       <label>Légale en
         <select name="format"><option value="">Peu importe</option>${opt(LEGALITY_FORMATS, p.format || '')}</select>
       </label>
-      <label>Prix maximum (€)
+      ${OFFLINE ? '' : `<label>Prix maximum (€)
         <input name="eurmax" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(p.eurmax || '')}">
-      </label>
+      </label>`}
       <label>Artiste
         <input name="artist" value="${esc(p.artist || '')}" placeholder="Rebecca Guay">
       </label>
@@ -111,7 +119,7 @@ export async function searchView(main, { qs }, ctx) {
         <a class="btn" href="#/search">Réinitialiser</a>
         <button class="btn primary">Appliquer</button>
       </div>
-      <p class="small muted">Syntaxe avancée : <a href="#/rules#syntaxe">aide</a> · <a href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">guide Scryfall</a></p>
+      <p class="small muted">Syntaxe avancée : <a href="#/rules#syntaxe">aide</a>${OFFLINE ? '' : ' · <a href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">guide Scryfall</a>'}</p>
     </form>
     <div class="filters-backdrop" data-toggle-filters></div>
 
@@ -120,9 +128,9 @@ export async function searchView(main, { qs }, ctx) {
         <button type="button" class="btn filter-btn" data-toggle-filters>
           Filtres${nFilters ? ` <span class="count">${nFilters}</span>` : ''}
         </button>
-        <label class="tb-field">Trier par <select data-param="order">${opt(ORDERS, p.order)}</select></label>
+        <label class="tb-field">Trier par <select data-param="order">${opt(ORDER_LIST, p.order)}</select></label>
         <label class="tb-field">Sens <select data-param="dir">${opt(DIRS, p.dir)}</select></label>
-        <label class="tb-field">Afficher <select data-param="unique">${opt(UNIQUES, p.unique)}</select></label>
+        ${OFFLINE ? '' : `<label class="tb-field">Afficher <select data-param="unique">${opt(UNIQUES, p.unique)}</select></label>`}
         <div class="seg" role="group" aria-label="Mode d'affichage">
           ${[['grid', 'Images'], ['list', 'Liste'], ['text', 'Texte']].map(([v, l]) => `<button type="button" data-view="${v}" aria-pressed="${v === view}">${l}</button>`).join('')}
         </div>
@@ -168,14 +176,17 @@ export async function searchView(main, { qs }, ctx) {
       .map((s) => `<option value="${esc(s.code)}">${esc(s.name)}</option>`).join('');
   }).catch(() => {});
 
-  const query = buildQuery(p);
+  // Un nom de mot-clé seul (« Deathtouch », « Contact mortel ») liste les cartes qui ont ce mot-clé.
+  // Hors ligne, le moteur local s'en charge lui-même.
+  const kwHit = !OFFLINE ? detectKeyword(p.q || '') : null;
+  const query = buildQuery(kwHit ? { ...p, q: `(keyword:"${kwHit.en}" or o:"${kwHit.en}")` } : p);
   const resultsEl = $('#results', main);
   const moreEl = $('#more', main);
   const qLine = $('#query-line', main);
 
   if (!query.trim()) {
-    resultsEl.innerHTML = `<div class="notice"><p>Tapez un nom de carte ou utilisez les filtres.</p>
-      <p class="small muted">Exemples : <a href="#/search?q=Foudre&lang=fr">Foudre</a>, <a href="#/search?q=t%3Aangel%20c%3Aw&order=edhrec">anges blancs</a>, <a href="#/search?q=is%3Afetchland&unique=art">fetchlands, une par illustration</a>.</p></div>`;
+    resultsEl.innerHTML = `<div class="notice"><p>Tapez un nom de carte, un mot-clé ou un bout de texte, ou utilisez les filtres.</p>
+      <p class="small muted">Exemples : <a href="#/search?q=Foudre">Foudre</a>, <a href="#/search?q=Contact%20mortel">Contact mortel</a>, <a href="#/search?q=${encodeURIComponent(OFFLINE ? 'exilez toutes les créatures' : 'o:"exile all creatures"')}">${OFFLINE ? 'exilez toutes les créatures' : 'exile all creatures'}</a>, <a href="#/search?q=t%3Aangel%20c%3Aw&order=edhrec">anges blancs</a>.</p></div>`;
     return;
   }
 
@@ -206,9 +217,11 @@ export async function searchView(main, { qs }, ctx) {
     const { data, fallback } = await searchWithFallback(query, opts);
     if (!ctx.alive()) return;
     const warn = (data.warnings || []).map((w) => `<span class="warn-text">${esc(w)}</span>`).join(' ');
+    const kw = data.keyword || kwHit;
     qLine.innerHTML = `<strong>${data.total_cards.toLocaleString('fr-FR')}</strong> résultat${data.total_cards > 1 ? 's' : ''}
       ${fallback ? ' <span class="badge">toutes langues</span>' : ''}
-      <code>${esc(query)}${fallback ? ' lang:any' : ''}</code> ${warn}`;
+      ${kw ? ` <span class="badge ok">Mot-clé : ${esc(kw.fr || kw.en)}${kw.fr && kw.fr !== kw.en ? ` (${esc(kw.en)})` : ''}</span>` : ''}
+      ${OFFLINE ? '' : `<code>${esc(query)}${fallback ? ' lang:any' : ''}</code>`} ${warn}`;
     show(data, false);
   } catch (e) {
     if (!ctx.alive()) return;

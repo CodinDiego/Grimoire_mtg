@@ -2,8 +2,17 @@ import { api } from '../api.js';
 import { esc, colorPips, toast, $ } from '../ui.js';
 import { listDecks, recentCards } from '../store.js';
 import { deckColors, boardCount, FORMATS } from '../logic.js';
+import { OFFLINE } from '../config.js';
 
-const QUICK = [
+const QUICK_OFFLINE = [
+  ['Contact mortel', 'Contact mortel', 'relevance'],
+  ['« exilez toutes les créatures »', 'exilez toutes les créatures', 'relevance'],
+  ['Commandants populaires', 'is:commander', 'edhrec'],
+  ['Dragons rouges', 't:dragon c:r', 'cmc'],
+  ['Contresorts à 2 manas', 'o:"counter target spell" mv=2', 'name'],
+  ['Vol et lien de vie', 'kw:flying kw:lifelink', 'edhrec'],
+];
+const QUICK_ONLINE = [
   ['Commandants populaires', 'is:commander', 'edhrec'],
   ['Cartes en français', 'lang:fr', 'released'],
   ['Terrains doubles', 'is:dual', 'name'],
@@ -11,6 +20,7 @@ const QUICK = [
   ['Contresorts à 2 manas', 'o:"counter target spell" mv=2', 'name'],
   ['Cartes full art', 'is:full', 'released'],
 ];
+const QUICK = OFFLINE ? QUICK_OFFLINE : QUICK_ONLINE;
 
 export async function homeView(main) {
   const decks = listDecks().slice(0, 4);
@@ -20,7 +30,7 @@ export async function homeView(main) {
       <h1>Votre grimoire de cartes Magic</h1>
       <p class="lead">Cherchez dans toutes les cartes, en français ou dans une autre langue, comparez leurs illustrations, lisez les règles qui les concernent et construisez vos decks.</p>
       <form class="hero-search" id="hero-search" role="search">
-        <input type="search" name="q" placeholder="Nom de carte, ou syntaxe Scryfall (o:draw t:elf)…" aria-label="Recherche" enterkeyhint="search">
+        <input type="search" name="q" placeholder="${OFFLINE ? 'Nom, mot-clé (Contact mortel) ou texte (exilez toutes les créatures)…' : 'Nom de carte, mot-clé, ou syntaxe Scryfall (o:draw t:elf)…'}" aria-label="Recherche" enterkeyhint="search">
         <button class="btn primary">Rechercher</button>
       </form>
       <div class="chips">
@@ -42,8 +52,8 @@ export async function homeView(main) {
       <div class="panel">
         <div class="panel-head"><h2>Comment ça marche</h2></div>
         <ul class="how">
-          <li><strong>Recherche multilingue</strong> : tapez « Foudre » ou « Lightning Bolt » ; choisissez une langue dans les filtres.</li>
-          <li><strong>Illustrations</strong> : chaque fiche liste toutes les impressions et les traductions.</li>
+          <li><strong>Recherche ${OFFLINE ? 'en français et en anglais' : 'multilingue'}</strong> : tapez « Foudre » ou « Lightning Bolt », un mot-clé (« Contact mortel ») ou une phrase${OFFLINE ? ' (« exilez toutes les créatures »)' : ''}.</li>
+          ${OFFLINE ? '<li><strong>Hors ligne</strong> : toutes les cartes, leurs textes et leurs règles sont dans l\u2019application.</li>' : '<li><strong>Illustrations</strong> : chaque fiche liste toutes les impressions et les traductions.</li>'}
           <li><strong>Règles</strong> : décisions officielles (rulings) et mots-clés expliqués en français.</li>
           <li><strong>Decks</strong> : import/export Arena ou MTGO, courbe de mana, légalité, main de départ.</li>
         </ul>

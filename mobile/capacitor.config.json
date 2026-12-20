@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.codindiego.grimoire",
+  "appName": "Grimoire",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#13151a",
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}

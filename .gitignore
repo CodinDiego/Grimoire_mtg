@@ -1,0 +1,8 @@
+node_modules/
+www/
+data/
+*.tar
+desktop/dist/
+mobile/www/
+mobile/android/
+build/cache/

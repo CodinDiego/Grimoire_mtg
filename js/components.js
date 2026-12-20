@@ -2,6 +2,7 @@
 import { esc, mana, richText, faceImg, hasBackImage, displayName, cardPrice, openModal, closeModal, toast, $ } from './ui.js';
 import { snapshot, RARITY_LABEL, LANG_NAMES, FORMATS, BOARDS } from './logic.js';
 import { listDecks, getDeck, saveDeck, createDeck, addToDeck } from './store.js';
+import { OFFLINE } from './config.js';
 
 const langBadge = (c) => (c.lang && c.lang !== 'en' ? `<span class="badge lang" title="${esc(LANG_NAMES[c.lang] || c.lang)}">${esc(c.lang.toUpperCase())}</span>` : '');
 
@@ -35,12 +36,12 @@ export function rowHTML(c) {
     <td class="c-type">${esc(c.printed_type_line || c.type_line || '')}</td>
     <td class="c-set"><span title="${esc(c.set_name)}">${esc(String(c.set).toUpperCase())}</span> <small>#${esc(c.collector_number)}</small></td>
     <td class="c-rar"><span class="rar ${esc(c.rarity)}">${esc(RARITY_LABEL[c.rarity] || c.rarity)}</span></td>
-    <td class="c-price">${esc(cardPrice(c))}</td>
+    ${OFFLINE ? '' : `<td class="c-price">${esc(cardPrice(c))}</td>`}
     <td class="c-add"><button class="mini-btn add" data-add="${c.id}" aria-label="Ajouter à un deck">+</button></td>
   </tr>`;
 }
 
-export const tableHead = `<thead><tr><th>Nom</th><th>Coût</th><th class="c-type">Type</th><th class="c-set">Édition</th><th class="c-rar">Rareté</th><th>Prix</th><th></th></tr></thead>`;
+export const tableHead = `<thead><tr><th>Nom</th><th>Coût</th><th class="c-type">Type</th><th class="c-set">Édition</th><th class="c-rar">Rareté</th>${OFFLINE ? '' : '<th>Prix</th>'}<th></th></tr></thead>`;
 
 function faceText(f, lang) {
   const printed = lang !== 'en' && f.printed_text;
@@ -58,7 +59,7 @@ export function textItemHTML(c) {
   return `<article class="text-card" data-id="${c.id}">
     <img src="${esc(faceImg(c, 'small'))}" alt="" loading="lazy" width="146" height="204" data-preview="${esc(faceImg(c, 'normal'))}">
     <div>${faces.map((f) => faceText({ ...f, _id: c.id }, c.lang)).join('')}
-      <p class="muted small">${esc(c.set_name)} · ${esc(RARITY_LABEL[c.rarity] || c.rarity)} · ${esc(cardPrice(c))} ${langBadge(c)}</p>
+      <p class="muted small">${esc(c.set_name)} · ${esc(RARITY_LABEL[c.rarity] || c.rarity)}${OFFLINE ? '' : ` · ${esc(cardPrice(c))}`} ${langBadge(c)}</p>
     </div>
     <button class="mini-btn add" data-add="${c.id}" aria-label="Ajouter à un deck">+</button>
   </article>`;

@@ -2,6 +2,7 @@ import { esc, colorPips, money, openModal, closeModal, confirmModal, toast, down
 import { listDecks, createDeck, deleteDeck, duplicateDeck, exportBackup, importBackup } from '../store.js';
 import { FORMATS, deckColors, deckStats } from '../logic.js';
 import { resolveDeckList } from '../importer.js';
+import { OFFLINE } from '../config.js';
 
 const formatOptions = (sel = 'casual') => Object.entries(FORMATS).map(([k, f]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(f.label)}</option>`).join('');
 
@@ -9,12 +10,12 @@ function deckCard(d) {
   const s = deckStats(d);
   const cover = d.cards.find((e) => e.id === d.coverId)?.card || d.cards[0]?.card;
   return `<article class="deck-card">
-    <a href="#/deck/${d.id}" class="deck-cover" style="${cover?.img_art ? `background-image:url('${esc(cover.img_art)}')` : ''}" aria-label="Ouvrir ${esc(d.name)}">
+    <a href="#/deck/${d.id}" class="deck-cover" style="${cover?.img_art || cover?.img_normal ? `background-image:url('${esc(cover.img_art || cover.img_normal)}')` : ''}" aria-label="Ouvrir ${esc(d.name)}">
       <span class="pips">${colorPips(deckColors(d))}</span>
     </a>
     <div class="deck-body">
       <h3><a href="#/deck/${d.id}">${esc(d.name)}</a></h3>
-      <p class="muted small">${esc(FORMATS[d.format]?.label || d.format)} · ${s.main + s.commander} cartes${s.side ? ` + ${s.side} en réserve` : ''} · ${money(s.eur)}</p>
+      <p class="muted small">${esc(FORMATS[d.format]?.label || d.format)} · ${s.main + s.commander} cartes${s.side ? ` + ${s.side} en réserve` : ''}${OFFLINE ? '' : ` · ${money(s.eur)}`}</p>
       <p class="muted small">Modifié le ${new Date(d.updated).toLocaleDateString('fr-FR')}</p>
     </div>
     <div class="deck-actions">
@@ -42,7 +43,7 @@ export function decksView(main) {
           </details>
         </div>
       </div>
-      <p class="muted small">Les decks sont enregistrés dans ce navigateur. Exportez une sauvegarde pour les transférer sur un autre appareil.</p>
+      <p class="muted small">Les decks sont enregistrés ${OFFLINE ? 'sur cet appareil' : 'dans ce navigateur'}. Exportez une sauvegarde pour les transférer sur un autre appareil.</p>
       ${decks.length ? `<div class="deck-grid">${decks.map(deckCard).join('')}</div>`
         : `<div class="notice"><p>Aucun deck. Créez-en un ou importez une liste (Arena, MTGO, Moxfield…).</p></div>`}`;
 

@@ -6,8 +6,9 @@ import { FORMATS, BOARDS, BOARD_LABEL, TYPE_GROUPS, primaryType, deckStats, vali
 import { getDeck, saveDeck, addToDeck, prefs } from '../store.js';
 import { refreshDeckCards } from '../importer.js';
 import { formatOptions } from './decks.js';
+import { OFFLINE } from '../config.js';
 
-const SORTS = [['type', 'Type'], ['cmc', 'Valeur de mana'], ['name', 'Nom'], ['color', 'Couleur'], ['price', 'Prix']];
+const SORTS = [['type', 'Type'], ['cmc', 'Valeur de mana'], ['name', 'Nom'], ['color', 'Couleur'], ...(OFFLINE ? [] : [['price', 'Prix']])];
 const COLOR_ORDER = { W: 0, U: 1, B: 2, R: 3, G: 4 };
 const colorKey = (c) => (c.colors?.length ? (c.colors.length > 1 ? 5 : COLOR_ORDER[c.colors[0]]) : 6);
 const keyOf = (e) => `${e.id}|${e.board}`;
@@ -171,8 +172,9 @@ export function deckView(main, { params: [id] }, ctx) {
       </div>
       <a class="r-name" href="#/card/${c.id}" data-preview="${esc(c.img_normal)}">${esc(name)}</a>
       <span class="r-cost">${mana((c.mana_cost || '').split(' // ')[0])}</span>
-      <button class="chip small r-set" data-act="print" title="Changer d'impression : ${esc(c.set_name)}">${esc(String(c.set).toUpperCase())}</button>
-      <span class="r-price">${p != null ? money(p * e.qty) : '—'}</span>
+      ${OFFLINE ? `<span class="chip small r-set" title="${esc(c.set_name)}">${esc(String(c.set).toUpperCase())}</span>`
+    : `<button class="chip small r-set" data-act="print" title="Changer d'impression : ${esc(c.set_name)}">${esc(String(c.set).toUpperCase())}</button>`}
+      ${OFFLINE ? '' : `<span class="r-price">${p != null ? money(p * e.qty) : '—'}</span>`}
       <details class="menu r-menu">
         <summary class="mini-btn" aria-label="Plus d'actions">⋯</summary>
         <div class="menu-pop">
@@ -271,7 +273,7 @@ export function deckView(main, { params: [id] }, ctx) {
     $('#deck-summary', main).innerHTML = `
       <span class="pips">${colorPips(deckColors(deck))}</span>
       <span><b>${s.main + s.commander}</b> cartes${s.side ? ` · ${s.side} en réserve` : ''}</span>
-      <span>${money(s.eur)}${s.missingPrices ? ' <small class="muted">(prix partiel)</small>' : ''}</span>
+      ${OFFLINE ? '' : `<span>${money(s.eur)}${s.missingPrices ? ' <small class="muted">(prix partiel)</small>' : ''}</span>`}
       ${status}`;
   }
 
@@ -289,7 +291,7 @@ export function deckView(main, { params: [id] }, ctx) {
         ${!v.checked ? '<p class="muted small">Choisissez un format pour vérifier la construction du deck.</p>'
           : !v.errors.length && !v.warnings.length ? `<p class="ok-text">Le deck respecte les règles de construction ${esc(FORMATS[deck.format].label)}.</p>`
             : `<ul class="issues">${v.errors.map((x) => `<li class="err">${esc(x)}</li>`).join('')}${v.warnings.map((x) => `<li class="warn">${esc(x)}</li>`).join('')}</ul>`}
-        <p class="small muted">Légalités Scryfall au moment de l'ajout. <button class="link-btn" id="refresh">Mettre à jour prix et légalités</button></p>
+        <p class="small muted">${OFFLINE ? 'Légalités de la base de cartes de l\u2019application.' : 'Légalités Scryfall au moment de l\u2019ajout.'} <button class="link-btn" id="refresh">${OFFLINE ? 'Mettre à jour depuis la base de cartes' : 'Mettre à jour prix et légalités'}</button></p>
       </section>
 
       <section class="panel">
@@ -310,7 +312,7 @@ export function deckView(main, { params: [id] }, ctx) {
       <section class="panel">
         <h3>Répartition par type</h3>
         <ul class="type-list">${typeEntries.map(([t, n]) => `<li><span>${t}</span><b>${n}</b></li>`).join('') || '<li class="muted small">Deck vide.</li>'}</ul>
-        <p class="small"><b>Prix total</b> (hors « peut-être ») : ${money(s.eur)} · ${money(s.usd, 'usd')}</p>
+        ${OFFLINE ? '' : `<p class="small"><b>Prix total</b> (hors « peut-être ») : ${money(s.eur)} · ${money(s.usd, 'usd')}</p>`}
       </section>
 
       <section class="panel">
@@ -355,7 +357,7 @@ export function deckView(main, { params: [id] }, ctx) {
     });
     $('#refresh', side).addEventListener('click', async (ev) => {
       ev.target.disabled = true;
-      try { await refreshDeckCards(deck, (m) => { ev.target.textContent = `Mise à jour ${m}`; }); persist(); toast('Prix et légalités mis à jour'); }
+      try { await refreshDeckCards(deck, (m) => { ev.target.textContent = `Mise à jour ${m}`; }); persist(); toast(OFFLINE ? 'Deck mis à jour' : 'Prix et légalités mis à jour'); }
       catch (err) { toast(err.message, 'warn'); ev.target.disabled = false; }
     });
   }
@@ -411,5 +413,13 @@ export function deckView(main, { params: [id] }, ctx) {
   renderSummary();
   renderBoards();
   renderSide();
+
+  // Application : rattache les cartes du deck à la base locale (decks importés du site, mise à jour des données)
+  if (OFFLINE && deck.cards.length) {
+    const before = JSON.stringify(deck.cards.map((e) => e.id));
+    refreshDeckCards(deck).then(() => {
+      if (ctx.alive() && JSON.stringify(deck.cards.map((e) => e.id)) !== before) persist();
+    }).catch(() => {});
+  }
 }
 

@@ -4,6 +4,7 @@ import { snapshot, LEGALITY_FORMATS, LEGALITY_LABEL, RARITY_LABEL, LANG_NAMES } 
 import { findKeyword, kindLabel } from '../glossary.js';
 import { openAddToDeck } from '../components.js';
 import { pushRecent } from '../store.js';
+import { OFFLINE } from '../config.js';
 
 function faceBlock(f, card) {
   const foreign = card.lang !== 'en' && (f.printed_text || f.printed_name);
@@ -58,7 +59,8 @@ export async function cardView(main, { params: [id] }, ctx) {
     <div class="card-visual">
       <div class="card-img-wrap">
         <img id="card-img" src="${esc(faceImg(card, 'large'))}" alt="${esc(displayName(card))}" width="672" height="936"
-             data-front="${esc(faceImg(card, 'large'))}" data-back="${esc(back ? faceImg(card, 'large', 1) : '')}">
+             data-front="${esc(faceImg(card, 'large'))}" data-back="${esc(back ? faceImg(card, 'large', 1) : '')}"
+             data-fallback="${esc(faceImg(card, 'small'))}" data-back-fb="${esc(back ? faceImg(card, 'small', 1) : '')}" data-showing="front">
       </div>
       <div class="visual-actions">
         ${back ? '<button class="btn" id="flip">↻ Retourner</button>' : ''}
@@ -113,7 +115,10 @@ export async function cardView(main, { params: [id] }, ctx) {
     </div>
   </article>
 
-  <section class="block wide">
+  ${OFFLINE ? `<section class="block wide">
+    <div class="panel-head"><h2>Éditions où la carte a été imprimée</h2></div>
+    <ul class="chips">${(card.printed_sets || []).map((s) => `<li><a class="chip" href="#/search?q=${encodeURIComponent('e:' + s.code)}&order=name">${s.icon ? `<img src="${esc(s.icon)}" alt="" width="16" height="16" class="set-ico">` : ''}${esc(s.name)} <small class="muted">${esc((s.released || '').slice(0, 4))}</small></a></li>`).join('')}</ul>
+  </section>` : `<section class="block wide">
     <div class="panel-head"><h2>Traductions</h2></div>
     <div id="langs">${loader()}</div>
   </section>
@@ -129,14 +134,16 @@ export async function cardView(main, { params: [id] }, ctx) {
     </div>
     <div id="prints">${loader()}</div>
     <div class="more" id="prints-more"></div>
-  </section>`;
+  </section>`}`;
 
   // Interactions
   $('#back', main).addEventListener('click', () => { if (history.length > 1) history.back(); else location.hash = '#/search'; });
   $('#add-deck', main).addEventListener('click', () => openAddToDeck(card));
   $('#flip', main)?.addEventListener('click', () => {
     const img = $('#card-img', main);
-    img.src = img.src === img.dataset.back ? img.dataset.front : img.dataset.back;
+    const toBack = img.dataset.showing !== 'back';
+    img.dataset.showing = toBack ? 'back' : 'front';
+    img.src = toBack ? img.dataset.back : img.dataset.front;
     img.closest('.card-img-wrap').classList.toggle('flipped');
   });
   $$('.face-block', main).forEach((block) => {
@@ -167,11 +174,13 @@ export async function cardView(main, { params: [id] }, ctx) {
     if (!ctx.alive()) return;
     const el = $('#rulings', main);
     if (!r.data.length) { el.innerHTML = '<p class="muted">Aucune précision publiée pour cette carte.</p>'; return; }
-    el.innerHTML = `<p class="small muted">Textes officiels en anglais. « Wizards » : décision de l'éditeur ; « Scryfall » : note de l'équipe Scryfall.</p>
+    el.innerHTML = `<p class="small muted">${OFFLINE ? 'Textes officiels en anglais. « Wizards » : décision de l\u2019éditeur ; « Note » : précision complémentaire.' : 'Textes officiels en anglais. « Wizards » : décision de l\u2019éditeur ; « Scryfall » : note de l\u2019équipe Scryfall.'}</p>
       <ul class="rulings">${r.data.map((x) => `<li>
-        <div class="ruling-meta"><span class="badge ${x.source === 'wotc' ? 'ok' : ''}">${x.source === 'wotc' ? 'Wizards' : 'Scryfall'}</span> <time>${esc(fmtDate(x.published_at))}</time></div>
+        <div class="ruling-meta"><span class="badge ${x.source === 'wotc' ? 'ok' : ''}">${x.source === 'wotc' ? 'Wizards' : OFFLINE ? 'Note' : 'Scryfall'}</span> <time>${esc(fmtDate(x.published_at))}</time></div>
         <p>${mana(x.comment)}</p></li>`).join('')}</ul>`;
   }).catch((e) => { if (ctx.alive()) $('#rulings', main).innerHTML = errorBox(e); });
+
+  if (OFFLINE) return; // une version par carte : pas de traductions ni d'impressions à charger
 
   // Traductions : une impression par langue
   const oid = card.oracle_id || card.card_faces?.[0]?.oracle_id;

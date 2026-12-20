@@ -4,6 +4,24 @@
 // 3) recherche multilingue pour les noms dans une autre langue (« 4 Foudre »)
 import { api } from './api.js';
 import { parseDeckText, matchesIdentifier, snapshot, normalizeName } from './logic.js';
+import { OFFLINE } from './config.js';
+import { findByName, expand } from './local.js';
+
+/** Application : chaque nom (anglais ou français) est cherché dans la base locale. */
+async function resolveLocal(text, onProgress) {
+  const lines = parseDeckText(text);
+  const entries = [];
+  const missing = [];
+  for (const [n, l] of lines.entries()) {
+    if (n % 25 === 0) onProgress?.(`Recherche des cartes ${n + 1}/${lines.length}`);
+    const r = await findByName(l.name);
+    if (!r) { missing.push(l); continue; }
+    const snap = snapshot(expand(r));
+    const ex = entries.find((e) => e.id === snap.id && e.board === l.board);
+    if (ex) ex.qty += l.qty; else entries.push({ id: snap.id, board: l.board, qty: l.qty, card: snap });
+  }
+  return { entries, missing };
+}
 
 const identOf = (l, withSet = true) => {
   if (withSet && l.set && l.number) return { set: l.set, collector_number: l.number };
@@ -28,6 +46,7 @@ async function resolveBatch(lines, withSet, found, onProgress, label) {
 }
 
 export async function resolveDeckList(text, onProgress) {
+  if (OFFLINE) return resolveLocal(text, onProgress);
   const lines = parseDeckText(text);
   const found = new Array(lines.length).fill(null);
   if (!lines.length) return { entries: [], missing: [] };
@@ -64,6 +83,21 @@ export async function resolveDeckList(text, onProgress) {
 
 /** Met à jour prix, légalités et images des cartes d'un deck (lots de 75). */
 export async function refreshDeckCards(deck, onProgress) {
+  if (OFFLINE) {
+    // Rattache par identifiant de carte, sinon par oracle_id, sinon par nom ; fusionne les doublons
+    const r = await api.collection(deck.cards.map((e) => ({ id: e.id, oracle_id: e.card.oracle_id, name: e.card.name })));
+    const found = new Map(r.data.map((c) => [c.id, c]));
+    const merged = [];
+    for (const e of deck.cards) {
+      const c = found.get(e.id) || found.get(e.card.oracle_id) || r.data.find((x) => x.name === e.card.name);
+      if (c) { e.id = c.id; e.card = snapshot(c); }
+      const ex = merged.find((m) => m.id === e.id && m.board === e.board);
+      if (ex) ex.qty += e.qty; else merged.push(e);
+    }
+    if (deck.coverId && !merged.some((e) => e.id === deck.coverId)) deck.coverId = merged[0]?.id || null;
+    deck.cards = merged;
+    return deck;
+  }
   const ids = [...new Set(deck.cards.map((e) => e.id))];
   const fresh = new Map();
   for (let k = 0; k < ids.length; k += 75) {

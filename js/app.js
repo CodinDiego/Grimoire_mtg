@@ -1,6 +1,8 @@
 // Point d'entrée : routeur (hash), thème jour/nuit, recherche rapide.
 import { api } from './api.js';
-import { setSymbology, initModal, initHoverPreview, errorBox, debounce, esc, $, $$ } from './ui.js';
+import { setSymbology, initModal, initHoverPreview, initImageFallback, errorBox, debounce, esc, $, $$ } from './ui.js';
+import { OFFLINE } from './config.js';
+import { load as loadLocal, meta as localMeta } from './local.js';
 import { homeView } from './views/home.js';
 import { searchView } from './views/search.js';
 import { cardView } from './views/card.js';
@@ -102,7 +104,16 @@ function initQuickSearch() {
 }
 
 // ---------------------------------------------------------------- Démarrage
+if (OFFLINE) {
+  document.documentElement.classList.add('offline-app');
+  $$('[data-online]').forEach((el) => el.remove());
+  loadLocal().catch((e) => console.error(e)); // charge la base de cartes en arrière-plan
+  localMeta().then((m) => {
+    if (m?.built) $('#data-date').textContent = ` Base de cartes du ${new Date(m.built).toLocaleDateString('fr-FR')} (${(m.cards || 0).toLocaleString('fr-FR')} cartes).`;
+  }).catch(() => {});
+}
 initTheme();
+initImageFallback();
 initModal();
 initHoverPreview();
 initQuickSearch();
@@ -111,6 +122,6 @@ window.addEventListener('hashchange', route);
 route();
 
 // Installation sur l'écran d'accueil et ouverture hors ligne (HTTPS ou localhost uniquement)
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+if (!OFFLINE && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }

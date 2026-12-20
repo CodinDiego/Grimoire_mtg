@@ -1,4 +1,6 @@
 // Aides d'interface : échappement, symboles de mana, images, modale, toast, aperçu au survol.
+import { OFFLINE, DATA_BASE } from './config.js';
+import { symFile } from './local-search.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -16,9 +18,10 @@ export const isTouch = () => matchMedia('(hover: none)').matches;
 let SYM = null;
 export function setSymbology(list) { SYM = new Map(list.map((s) => [s.symbol, s])); }
 
-function symUrl(tok) {
+export function symUrl(tok) {
   const s = SYM?.get(`{${tok}}`);
   if (s?.svg_uri) return s.svg_uri;
+  if (OFFLINE) return `${DATA_BASE}symbols/${symFile(tok)}.svg`;
   const f = tok === '½' ? 'HALF' : tok === '∞' ? 'INFINITY' : tok.replace(/\//g, '');
   return `https://svgs.scryfall.io/card-symbols/${encodeURIComponent(f)}.svg`;
 }
@@ -59,6 +62,7 @@ export function money(v, cur = 'eur') {
 }
 
 export function cardPrice(card) {
+  if (OFFLINE) return '';
   const p = card.prices || {};
   if (p.eur) return money(p.eur);
   if (p.eur_foil) return money(p.eur_foil) + ' (foil)';
@@ -160,6 +164,18 @@ export function initHoverPreview() {
   function hidePreview() { current = null; box.classList.remove('show'); }
   window.addEventListener('scroll', hidePreview, { passive: true });
   window.addEventListener('hashchange', hidePreview);
+}
+
+/** Image de secours : si une grande image en ligne ne charge pas (hors connexion), on affiche la miniature. */
+export function initImageFallback() {
+  document.addEventListener('error', (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement)) return;
+    const fb = img.dataset.showing === 'back' ? img.dataset.backFb : img.dataset.fallback;
+    if (!fb) return;
+    const abs = new URL(fb, location.href).href;
+    if (img.src !== abs) img.src = fb;
+  }, true);
 }
 
 export async function copyText(text) {

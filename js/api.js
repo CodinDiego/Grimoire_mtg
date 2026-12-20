@@ -2,6 +2,9 @@
 // en cours et cache (mémoire + localStorage pour les données stables).
 // Doc : https://scryfall.com/docs/api
 
+import { OFFLINE } from './config.js';
+import * as local from './local.js';
+
 const API = 'https://api.scryfall.com';
 const GAP_MS = 110;            // Scryfall demande 50 à 100 ms entre deux requêtes
 const DAY = 24 * 3600 * 1000;
@@ -120,7 +123,7 @@ export function request(pathOrUrl, { params, method = 'GET', body, ttl = DAY, pe
   return p;
 }
 
-export const api = {
+const onlineApi = {
   search: (q, opts = {}) => request('/cards/search', { params: { q, ...opts } }),
   page: (url) => request(url),
   card: (id) => request(`/cards/${encodeURIComponent(id)}`, { persist: true }),
@@ -132,7 +135,7 @@ export const api = {
 };
 
 /** Liste des éditions, allégée puis mise en cache 24 h. */
-export async function getSets() {
+async function onlineGetSets() {
   const cached = lsGet('sets-lite', DAY);
   if (cached) return cached;
   const r = await request('/sets');
@@ -149,14 +152,19 @@ export async function getSets() {
  * si aucun résultat et pas de langue imposée, on réessaie avec lang:any
  * (utile pour taper directement un nom français, allemand, japonais…).
  */
-export async function searchWithFallback(q, opts = {}) {
+async function onlineSearchWithFallback(q, opts = {}) {
   try {
-    return { data: await api.search(q, opts), fallback: false };
+    return { data: await onlineApi.search(q, opts), fallback: false };
   } catch (e) {
     if (e.status === 404 && !/\blang:/i.test(q)) {
-      const data = await api.search(q + ' lang:any', { ...opts, include_multilingual: 'true' });
+      const data = await onlineApi.search(q + ' lang:any', { ...opts, include_multilingual: 'true' });
       return { data, fallback: true };
     }
     throw e;
   }
 }
+
+// Application hors ligne : toutes les fonctions lisent la base locale.
+export const api = OFFLINE ? local.api : onlineApi;
+export const getSets = OFFLINE ? local.getSets : onlineGetSets;
+export const searchWithFallback = OFFLINE ? local.searchWithFallback : onlineSearchWithFallback;

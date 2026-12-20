@@ -3,9 +3,11 @@ import { GLOSSARY } from '../glossary.js';
 
 const PLURAL = { ability: 'Capacités mot-clé', action: 'Actions mot-clé', word: 'Mots de capacité' };
 import { FORMATS } from '../logic.js';
+import { OFFLINE } from '../config.js';
 
-const SYNTAX = [
+const SYNTAX_ALL = [
   ['Foudre', 'Nom de carte (toute langue si aucun résultat en anglais)'],
+  ['Contact mortel', 'Mot-clé seul (français ou anglais) : toutes les cartes qui l\u2019ont ou le donnent'],
   ['!"Lightning Bolt"', 'Nom exact'],
   ['c:rg', 'Couleurs : rouge et vert au moins (c=rg exactement, c<=rg au plus)'],
   ['id:wub', 'Identité couleur (Commander)'],
@@ -18,13 +20,17 @@ const SYNTAX = [
   ['f:modern  banned:legacy', 'Légale dans un format, ou bannie'],
   ['keyword:flying', 'Possède un mot-clé'],
   ['a:"Rebecca Guay"', 'Artiste'],
-  ['lang:fr  lang:any', 'Langue des impressions'],
-  ['eur<1  usd>=20', 'Prix'],
+  ['lang:fr  lang:any', 'Langue des impressions', 'online'],
+  ['eur<1  usd>=20', 'Prix', 'online'],
   ['year=2024  date>=2020-01-01', 'Date de sortie'],
-  ['is:commander  is:fetchland  is:dual', 'Catégories prédéfinies'],
+  ['is:commander  is:fetchland  is:dual', 'Catégories prédéfinies', 'online'],
+  ['is:commander', 'Peut être commandant', 'offline'],
+  ['exilez toutes les créatures', 'Tous ces mots dans le nom ou le texte (français ou anglais)', 'offline'],
+  ['"exilez toutes les créatures"', 'Cette expression exacte', 'offline'],
   ['-t:creature', 'Négation (tout sauf…)'],
   ['t:goblin or t:dwarf', 'Alternative ; parenthèses pour grouper'],
 ];
+const SYNTAX = SYNTAX_ALL.filter(([, , only]) => !only || only === (OFFLINE ? 'offline' : 'online'));
 
 export function rulesView(main, { params: [anchor] }) {
   const formats = Object.entries(FORMATS).filter(([, f]) => f.check !== false);
@@ -42,7 +48,7 @@ export function rulesView(main, { params: [anchor] }) {
         <div class="notice">
           <p>Les explications ci-dessous sont des résumés en français. En cas de doute, la référence reste le texte officiel :</p>
           <p><a class="chip" href="https://magic.wizards.com/en/rules" target="_blank" rel="noopener">Règles complètes (Wizards of the Coast) ↗</a>
-             <a class="chip" href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">Syntaxe Scryfall ↗</a></p>
+             ${OFFLINE ? '' : '<a class="chip" href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">Syntaxe Scryfall ↗</a>'}</p>
           <p class="small muted">Sur chaque fiche de carte, la section « Règles et précisions officielles » affiche les décisions publiées pour cette carte.</p>
         </div>
 
@@ -79,12 +85,12 @@ export function rulesView(main, { params: [anchor] }) {
               <td>${f.copies === 1 ? '1 (singleton)' : f.copies}</td>
               <td>${f.side ? `jusqu'à ${f.side}` : '—'}</td></tr>`).join('')}</tbody>
           </table></div>
-          <p class="small muted">Les terrains de base ne sont pas limités en nombre d'exemplaires, ainsi que les cartes qui le précisent. En Vintage, une carte « restreinte » est limitée à un exemplaire. Dans les formats à commandant, chaque carte doit respecter l'identité couleur du commandant. La liste des cartes bannies évolue : l'éditeur de deck s'appuie sur les légalités fournies par Scryfall.</p>
+          <p class="small muted">Les terrains de base ne sont pas limités en nombre d'exemplaires, ainsi que les cartes qui le précisent. En Vintage, une carte « restreinte » est limitée à un exemplaire. Dans les formats à commandant, chaque carte doit respecter l'identité couleur du commandant. La liste des cartes bannies évolue : l'éditeur de deck s'appuie sur les légalités ${OFFLINE ? 'de la base de cartes de l\u2019application (mettez-la à jour en installant une nouvelle version)' : 'fournies par Scryfall'}.</p>
         </section>
 
         <section id="syntaxe" class="block">
           <h2>Syntaxe de recherche</h2>
-          <p class="small muted">Utilisable dans la recherche rapide et dans le champ « Recherche libre ». Cliquez sur un exemple pour l'essayer.</p>
+          <p class="small muted">Utilisable dans la recherche rapide et dans le champ « Recherche libre ». Cliquez sur un exemple pour l'essayer.${OFFLINE ? ' Les accents et les majuscules sont ignorés ; « créature » trouve aussi « créatures ».' : ''}</p>
           <dl class="syntax">${SYNTAX.map(([q, d]) => `<div><dt><a href="#/search?q=${encodeURIComponent(q.split('  ')[0])}"><code>${esc(q)}</code></a></dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
         </section>
       </div>

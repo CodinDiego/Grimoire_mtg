@@ -40,6 +40,44 @@ Site statique (HTML, CSS, JavaScript, sans dépendance ni étape de compilation)
 
 Les decks et les préférences sont stockés dans le navigateur (`localStorage`). Il n'y a pas de serveur ni de base de données à gérer. Pour passer d'un appareil à un autre, utilisez **Decks → Sauvegarde**.
 
+## Applications hors ligne (Windows et Android)
+
+Le dépôt construit aussi deux applications qui contiennent toute la base de cartes et fonctionnent **sans connexion** :
+
+- **Windows** : un installateur `Grimoire-Setup-x.y.z.exe` (Electron).
+- **Android** : un fichier `Grimoire-x.y.z.apk` (Capacitor).
+
+Contenu des applications :
+- une version de chaque carte (environ 30 000 cartes) avec son texte anglais et, quand il existe, son texte français ;
+- les règles et précisions officielles, les légalités et la liste des éditions de chaque carte ;
+- une miniature par carte. La grande image se charge quand l'appareil est connecté.
+
+Les prix et les mentions de la source des données en sont retirés.
+
+**Recherche par mots-clés et par texte** (français ou anglais, accents ignorés) :
+- `Deathtouch` ou `Contact mortel` : toutes les cartes qui ont ce mot-clé ou qui le donnent.
+- `exilez toutes les créatures` : les cartes dont le nom ou le texte contient tous ces mots.
+- `"exilez toutes les créatures"` : cette expression exacte.
+- Les filtres habituels marchent aussi : `t:`, `o:`, `c:`, `id:`, `mv`, `pow`, `tou`, `r:`, `e:`, `f:`, `kw:`, `a:`, la négation `-`, `or` et les parenthèses.
+
+### Fabriquer ou mettre à jour les applications
+
+Tout se passe sur GitHub (GitHub Actions), rien n'est à installer :
+
+1. Onglet **Actions**, puis **Applications Windows et Android**, puis **Run workflow**. On peut aussi pousser un tag : `git tag v1.1.0 && git push origin v1.1.0`.
+2. Le workflow télécharge la base de cartes du jour, la compacte, puis construit le `.exe` sur une machine Windows et l'`.apk` sur une machine Linux. Comptez environ 30 à 60 minutes.
+3. Les deux fichiers sont publiés dans **Releases**.
+
+Relancez le workflow pour obtenir une base de cartes à jour (nouvelles éditions, cartes bannies).
+
+Pour construire en local, il faut Node 22 :
+```bash
+cd build && npm install && cd ..
+node build/build-data.mjs --out data        # télécharge environ 3 Go et produit environ 450 Mo
+node build/assemble.mjs --data data --out www
+cd desktop && npm install && npm run dist   # installateur Windows (sous Windows)
+```
+
 ## Tester en local
 
 Les modules JavaScript ne se chargent pas en ouvrant `index.html` directement depuis le disque (`file://`). Il faut lancer un petit serveur local :
@@ -87,6 +125,13 @@ js/components.js        tuiles de cartes, ajout à un deck
 js/glossary.js          glossaire des mots-clés en français
 js/importer.js          résolution des listes de deck
 js/views/*.js           pages : accueil, recherche, carte, decks, deck, éditions, règles
+js/config.js            OFFLINE = false pour le site, true dans les applications
+js/local.js             base de cartes locale (applications)
+js/local-search.js      moteur de recherche hors ligne
+build/                  construction de la base de cartes et assemblage de l'application
+desktop/                application Windows (Electron)
+mobile/                 application Android (Capacitor)
+.github/workflows/      construction automatique des applications
 ```
 
 ## Bon usage de l'API Scryfall
