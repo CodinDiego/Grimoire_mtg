@@ -48,7 +48,7 @@ Le dépôt construit aussi deux applications qui contiennent toute la base de ca
 - **Android** : un fichier `Grimoire-x.y.z.apk` (Capacitor).
 
 Contenu des applications :
-- une version de chaque carte (environ 30 000 cartes) avec son texte anglais et, quand il existe, son texte français ;
+- une version de chaque carte (environ 35 000 cartes) avec son texte anglais et, quand il existe, son texte français ;
 - les règles et précisions officielles, les légalités et la liste des éditions de chaque carte ;
 - une miniature par carte. La grande image se charge quand l'appareil est connecté.
 
@@ -73,7 +73,7 @@ Relancez le workflow pour obtenir une base de cartes à jour (nouvelles édition
 Pour construire en local, il faut Node 22 :
 ```bash
 cd build && npm install && cd ..
-node build/build-data.mjs --out data        # télécharge environ 3 Go et produit environ 450 Mo
+node build/build-data.mjs --out data        # télécharge environ 250 Mo compressés et produit environ 550 Mo
 node build/assemble.mjs --data data --out www
 cd desktop && npm install && npm run dist   # installateur Windows (sous Windows)
 ```
