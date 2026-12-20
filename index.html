@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Grimoire — cartes et decks Magic: The Gathering</title>
+  <meta name="description" content="Recherche de cartes Magic: The Gathering en plusieurs langues, illustrations, règles expliquées et gestion de decks. Données Scryfall.">
+  <meta name="theme-color" content="#f4eee2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#13151a" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Grimoire">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preconnect" href="https://api.scryfall.com">
+  <link rel="preconnect" href="https://cards.scryfall.io">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    // Thème appliqué avant l'affichage pour éviter un flash
+    (function () {
+      try {
+        var t = localStorage.getItem('grimoire:theme');
+        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Aller au contenu</a>
+
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Grimoire, accueil">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 9v14L16 30 4 23V9z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 8l6 3.5v9L16 24l-6-3.5v-9z" fill="currentColor"/></svg>
+      <span>Grimoire</span>
+    </a>
+
+    <form class="quicksearch" id="quicksearch" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input type="search" id="qs-input" list="qs-list" enterkeyhint="search"
+             placeholder="Chercher une carte… (Foudre, t:dragon c:r)" autocomplete="off" aria-label="Recherche rapide">
+      <datalist id="qs-list"></datalist>
+    </form>
+
+    <nav class="mainnav" aria-label="Navigation principale">
+      <a href="#/search" data-nav="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 8h6M9 12h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Cartes</span></a>
+      <a href="#/decks" data-nav="decks">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="12" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 17V5a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Decks</span></a>
+      <a href="#/sets" data-nav="sets">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <span>Éditions</span></a>
+      <a href="#/rules" data-nav="rules">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        <span>Règles</span></a>
+    </nav>
+
+    <button id="theme-toggle" class="icon-btn" type="button" aria-label="Basculer le mode jour / nuit" title="Mode jour / nuit">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></g></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" fill="currentColor"/></svg>
+    </button>
+  </header>
+
+  <main id="main" tabindex="-1"></main>
+
+  <footer class="footer">
+    <p>Données et images : <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>. Règles officielles : <a href="https://magic.wizards.com/en/rules" target="_blank" rel="noopener">Wizards of the Coast</a>.</p>
+    <p>Grimoire est un contenu de fan non officiel, autorisé par la Politique sur le contenu des fans de Wizards of the Coast. Il n'est ni approuvé ni soutenu par Wizards. Une partie des éléments utilisés appartient à Wizards of the Coast. ©Wizards of the Coast LLC. Ce site n'est pas affilié à Scryfall.</p>
+  </footer>
+
+  <dialog id="modal" aria-labelledby="modal-title">
+    <div class="modal-box">
+      <header class="modal-head">
+        <h2 id="modal-title"></h2>
+        <button type="button" class="icon-btn" data-close aria-label="Fermer">✕</button>
+      </header>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="hover-preview" aria-hidden="true"></div>
+</body>
+</html>
