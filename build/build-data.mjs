@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
 import { encodeLegalities, symFile } from '../js/local-search.js';
 
@@ -54,7 +55,15 @@ const getJSON = async (url) => (await fetchRetry(url)).json();
 
 /** Parcourt un tableau JSON énorme sans le charger en mémoire. */
 async function* streamItems(source) {
-  const input = LOCAL ? fs.createReadStream(path.join(LOCAL, source)) : Readable.fromWeb((await fetchRetry(source)).body);
+  let input;
+  if (LOCAL) input = fs.createReadStream(path.join(LOCAL, source));
+  else {
+    const res = await fetchRetry(source);
+    input = Readable.fromWeb(res.body);
+    // Fichier compressé servi tel quel (sans Content-Encoding) : on le décompresse
+    const gz = /\.gz(\?|$)/.test(source) || /gzip/.test(res.headers.get('content-type') || '');
+    if (gz && !res.headers.get('content-encoding')) input = input.pipe(zlib.createGunzip());
+  }
   const pipeline = chain([input, parser(), streamArray()]);
   for await (const { value } of pipeline) yield value;
 }
@@ -133,9 +142,18 @@ async function main() {
   else {
     log('Index des fichiers bulk…');
     const bulk = await getJSON('https://api.scryfall.com/bulk-data');
-    const uri = (type) => bulk.data.find((b) => b.type === type)?.download_uri;
+    const items = bulk.data || bulk;
+    log('  Exemple d\u2019entrée :', JSON.stringify(items[0]).slice(0, 600));
+    const linkOf = (b) => b.download_uri || b.download_url || b.uri_download || b.url
+      || Object.values(b).find((v) => typeof v === 'string' && /^https:\/\/.*\.json(\.gz)?(\?.*)?$/.test(v));
+    const uri = (type) => {
+      const b = items.find((x) => x.type === type);
+      const u = b && linkOf(b);
+      if (!u) throw new Error(`Lien de téléchargement introuvable pour « ${type} » : ${JSON.stringify(b).slice(0, 400)}`);
+      return u;
+    };
     src = { oracle: uri('oracle_cards'), all: uri('all_cards'), rulings: uri('rulings') };
-    for (const b of bulk.data) log(`  ${b.type}: ${(b.size / 1e6).toFixed(0)} Mo`);
+    for (const b of items) log(`  ${b.type}: ${((b.size ?? b.compressed_size ?? 0) / 1e6).toFixed(0)} Mo → ${linkOf(b)}`);
   }
 
   // 2. Une carte par oracle_id
