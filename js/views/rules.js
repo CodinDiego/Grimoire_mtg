@@ -4,6 +4,7 @@ import { GLOSSARY } from '../glossary.js';
 const PLURAL = { ability: 'Capacités mot-clé', action: 'Actions mot-clé', word: 'Mots de capacité' };
 import { FORMATS } from '../logic.js';
 import { OFFLINE } from '../config.js';
+import { getCR } from '../local.js';
 
 const SYNTAX_ALL = [
   ['Foudre', 'Nom de carte (toute langue si aucun résultat en anglais)'],
@@ -47,7 +48,7 @@ export function rulesView(main, { params: [anchor] }) {
       <div class="rules-content">
         <div class="notice">
           <p>Les explications ci-dessous sont des résumés en français. En cas de doute, la référence reste le texte officiel :</p>
-          <p><a class="chip" href="https://magic.wizards.com/en/rules" target="_blank" rel="noopener">Règles complètes (Wizards of the Coast) ↗</a>
+          <p>${OFFLINE ? '<a class="chip accent" href="#/cr">Règles complètes officielles (anglais), dans l\u2019application</a>' : '<a class="chip" href="https://magic.wizards.com/en/rules" target="_blank" rel="noopener">Règles complètes (Wizards of the Coast) ↗</a>'}
              ${OFFLINE ? '' : '<a class="chip" href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">Syntaxe Scryfall ↗</a>'}</p>
           <p class="small muted">Sur chaque fiche de carte, la section « Règles et précisions officielles » affiche les décisions publiées pour cette carte.</p>
         </div>
@@ -97,6 +98,11 @@ export function rulesView(main, { params: [anchor] }) {
     </div>`;
 
   const list = $('#kw-list', main);
+  let cr = null;
+  const crRef = (en) => {
+    const id = cr?.keywordRule.get(en.toLowerCase());
+    return id ? ` · <a class="small" href="#/cr/${id.slice(0, 3)}#r-${id}">Règle officielle ${id}</a>` : '';
+  };
   const render = (f = '') => {
     const n = f.toLowerCase();
     const items = GLOSSARY.filter((g) => !n || g.en.toLowerCase().includes(n) || (g.fr || '').toLowerCase().includes(n) || g.text.toLowerCase().includes(n));
@@ -106,11 +112,12 @@ export function rulesView(main, { params: [anchor] }) {
       if (!gi.length) return '';
       return `<h3>${PLURAL[k]}</h3><dl class="glossary">${gi.map((g) => `<div>
         <dt><b>${esc(g.fr || g.en)}</b>${g.fr && g.fr !== g.en ? ` <span class="muted">${esc(g.en)}</span>` : ''}</dt>
-        <dd>${mana(g.text)} <a class="small" href="#/search?q=${encodeURIComponent(`keyword:"${g.en}"`)}">Voir les cartes</a></dd></div>`).join('')}</dl>`;
+        <dd>${mana(g.text)} <a class="small" href="#/search?q=${encodeURIComponent(`keyword:"${g.en}"`)}">Voir les cartes</a>${crRef(g.en)}</dd></div>`).join('')}</dl>`;
     }).join('') || '<p class="muted">Aucun mot-clé ne correspond.</p>';
   };
   $('#kw-filter', main).addEventListener('input', debounce((e) => render(e.target.value), 120));
   render();
+  if (OFFLINE) getCR().then((c) => { if (c) { cr = c; render($('#kw-filter', main).value); } });
 
   if (anchor) requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 }

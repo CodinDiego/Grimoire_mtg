@@ -54,6 +54,12 @@ Contenu des applications :
 
 Les prix et les mentions de la source des données en sont retirés.
 
+Ils contiennent aussi les **Règles complètes officielles** de Wizards of the Coast (en anglais), téléchargées lors de la construction. On peut les parcourir par chapitre, y faire une recherche et consulter le glossaire officiel. Chaque mot-clé y renvoie à sa règle (par exemple 702.9 pour le vol).
+
+Navigation :
+- le bouton « retour » d'Android revient à la page précédente et ferme d'abord une fenêtre ouverte ; l'application ne se ferme que depuis la première page ;
+- en revenant d'une carte, on retrouve la liste à l'endroit où on l'avait laissée.
+
 **Recherche par mots-clés et par texte** (français ou anglais, accents ignorés) :
 - `Deathtouch` ou `Contact mortel` : toutes les cartes qui ont ce mot-clé ou qui le donnent.
 - `exilez toutes les créatures` : les cartes dont le nom ou le texte contient tous ces mots.
@@ -124,11 +130,11 @@ js/ui.js                symboles de mana, modale, notifications…
 js/components.js        tuiles de cartes, ajout à un deck
 js/glossary.js          glossaire des mots-clés en français
 js/importer.js          résolution des listes de deck
-js/views/*.js           pages : accueil, recherche, carte, decks, deck, éditions, règles
+js/views/*.js           pages : accueil, recherche, carte, decks, deck, éditions, règles, règles complètes (cr.js)
 js/config.js            OFFLINE = false pour le site, true dans les applications
 js/local.js             base de cartes locale (applications)
 js/local-search.js      moteur de recherche hors ligne
-build/                  construction de la base de cartes et assemblage de l'application
+build/                  construction de la base de cartes, des règles complètes et assemblage de l'application
 desktop/                application Windows (Electron)
 mobile/                 application Android (Capacitor)
 .github/workflows/      construction automatique des applications

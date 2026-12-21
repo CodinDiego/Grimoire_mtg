@@ -10,6 +10,7 @@ import { decksView } from './views/decks.js';
 import { deckView } from './views/deck.js';
 import { setsView } from './views/sets.js';
 import { rulesView } from './views/rules.js';
+import { crView } from './views/cr.js';
 
 const routes = [
   [/^#?\/?$/, homeView, '', 'Grimoire — cartes et decks Magic: The Gathering'],
@@ -19,33 +20,95 @@ const routes = [
   [/^#\/deck\/([\w-]+)$/, deckView, 'decks', null],
   [/^#\/sets$/, setsView, 'sets', 'Éditions — Grimoire'],
   [/^#\/rules(?:#([\w-]+))?$/, rulesView, 'rules', 'Règles — Grimoire'],
+  [/^#\/cr(?:\/([\w-]+))?(?:#(r-[\w.-]+))?$/, crView, 'rules', 'Règles complètes — Grimoire'],
 ];
 
+// Pages gardées en mémoire quand on les quitte : au retour, on retrouve la liste
+// telle qu'on l'a laissée (cartes déjà chargées, position de défilement).
+const CACHEABLE = new Set([searchView, cardView, setsView, crView]);
+const MAX_CACHED = 8;
+
+let tokenSeq = 0;
 let navToken = 0;
 let navAbort = null;
-let lastPath = null;
+let current = null;            // page affichée
+const pageCache = new Map();   // identifiant d'entrée d'historique → page mise de côté
+const scrollPos = new Map();   // identifiant d'entrée d'historique → position de défilement
+let gidSeq = Date.now();
+
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+/** Identifiant de l'entrée d'historique courante (nouveau si on vient de naviguer). */
+function historyId() {
+  const st = history.state;
+  if (st && st.gid) return { gid: st.gid, isNew: false };
+  const gid = String(++gidSeq);
+  try { history.replaceState({ ...(st || {}), gid }, ''); } catch {}
+  return { gid, isNew: true };
+}
+
+function dropCached(gid) {
+  const c = pageCache.get(gid);
+  if (!c) return;
+  pageCache.delete(gid);
+  if (c.abort !== navAbort) c.abort?.abort();
+}
+
+function restoreScroll(y) {
+  window.scrollTo(0, y);
+  requestAnimationFrame(() => window.scrollTo(0, y));
+}
 
 async function route() {
   const hash = location.hash || '#/';
   const qIndex = hash.indexOf('?');
   const path = qIndex >= 0 ? hash.slice(0, qIndex) : hash;
   const qs = qIndex >= 0 ? hash.slice(qIndex + 1) : '';
+  const main = $('#main');
 
-  const token = ++navToken;
-  navAbort?.abort();
+  // 1. On quitte la page affichée : position mémorisée, page mise de côté si possible
+  if (current) {
+    scrollPos.set(current.gid, window.scrollY);
+    if (current.cacheable && main.childNodes.length) {
+      dropCached(current.gid);
+      pageCache.set(current.gid, { ...current, nodes: [...main.childNodes], scrollY: window.scrollY, title: document.title });
+      while (pageCache.size > MAX_CACHED) dropCached(pageCache.keys().next().value);
+    } else navAbort?.abort();
+  }
+
+  const { gid, isNew } = historyId();
+  document.body.classList.remove('no-scroll');
+  if ($('#modal').open) $('#modal').close();
+
+  // 2. Retour sur une page gardée en mémoire : on la remet telle quelle
+  const cached = !isNew && pageCache.get(gid);
+  if (cached && cached.hash === hash) {
+    pageCache.delete(gid);
+    main.replaceChildren(...cached.nodes);
+    navToken = cached.token;
+    navAbort = cached.abort;
+    current = { ...cached, gid };
+    delete current.nodes;
+    document.title = cached.title;
+    $$('.mainnav a').forEach((a) => a.toggleAttribute('aria-current', a.dataset.nav === cached.nav));
+    if (matchMedia('(max-width: 900px)').matches) main.querySelector('.search-layout')?.classList.remove('filters-open');
+    restoreScroll(cached.scrollY);
+    return;
+  }
+
+  // 3. Nouvel affichage
+  const token = ++tokenSeq;
+  navToken = token;
   navAbort = new AbortController();
   const ctx = { alive: () => token === navToken, signal: navAbort.signal };
-
-  const main = $('#main');
-  document.body.classList.remove('no-scroll');
-  if (document.querySelector('#modal').open) document.querySelector('#modal').close();
-  const samePage = path === lastPath && path === '#/search';
-  lastPath = path;
-  if (!samePage || !qs) window.scrollTo(0, 0);
+  const savedY = !isNew ? scrollPos.get(gid) : undefined;
+  main.replaceChildren();
+  window.scrollTo(0, 0);
 
   for (const [re, view, nav, title] of routes) {
     const m = path.match(re);
     if (!m) continue;
+    current = { gid, hash, token, abort: navAbort, nav, cacheable: CACHEABLE.has(view) };
     $$('.mainnav a').forEach((a) => a.toggleAttribute('aria-current', a.dataset.nav === nav));
     if (title) document.title = title;
     try {
@@ -54,8 +117,10 @@ async function route() {
       console.error(e);
       if (ctx.alive()) main.innerHTML = errorBox(e);
     }
+    if (savedY && ctx.alive()) restoreScroll(savedY);
     return;
   }
+  current = { gid, hash, token, abort: navAbort, nav: '', cacheable: false };
   main.innerHTML = `<div class="notice"><p>Page introuvable.</p><a class="btn" href="#/">Accueil</a></div>`;
 }
 

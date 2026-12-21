@@ -5,6 +5,7 @@ import { findKeyword, kindLabel } from '../glossary.js';
 import { openAddToDeck } from '../components.js';
 import { pushRecent } from '../store.js';
 import { OFFLINE } from '../config.js';
+import { crRuleForKeyword } from '../local.js';
 
 function faceBlock(f, card) {
   const foreign = card.lang !== 'en' && (f.printed_text || f.printed_name);
@@ -164,9 +165,18 @@ export async function cardView(main, { params: [id] }, ctx) {
         <summary><strong>${esc(g?.fr || k)}</strong> ${g?.fr && g.fr !== k ? `<span class="muted">(${esc(k)})</span>` : ''}
           ${g ? `<span class="badge">${esc(kindLabel(g.kind))}</span>` : ''}</summary>
         <p>${g ? mana(g.text) : 'Pas encore d\u2019explication dans le glossaire : consultez les règles complètes.'}</p>
-        <p class="small"><a href="#/search?q=${q}">Autres cartes avec ce mot-clé</a> · <a href="#/rules">Glossaire</a></p>
+        <p class="small"><a href="#/search?q=${q}">Autres cartes avec ce mot-clé</a> · <a href="#/rules">Glossaire</a><span class="cr-link" data-kw="${esc(g?.en || k)}"></span></p>
       </details>`;
     }).join('');
+  }
+
+  // Lien vers la règle officielle de chaque mot-clé (règles complètes intégrées à l'application)
+  if (OFFLINE) {
+    for (const el of main.querySelectorAll('.cr-link')) {
+      crRuleForKeyword(el.dataset.kw).then((id) => {
+        if (id) el.innerHTML = ` · <a href="#/cr/${id.slice(0, 3)}#r-${id}">Règle officielle ${id}</a>`;
+      });
+    }
   }
 
   // Rulings
