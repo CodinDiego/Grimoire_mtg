@@ -23,7 +23,8 @@ function decode(buf) {
 
 async function findTxtUrl() {
   const html = await (await fetch(PAGE, { headers: HEADERS })).text();
-  const links = [...html.matchAll(/https?:\/\/[^"'\s<>]+?\.txt/gi)].map((m) => m[0].replace(/&amp;/g, '&'));
+  // Le nom du fichier contient une espace (« MagicCompRules 20261106.txt ») : on l'accepte dans le lien
+  const links = [...html.matchAll(/https?:\/\/[^"'<>\n]*?\.txt/gi)].map((m) => m[0].replace(/&amp;/g, '&').trim());
   const cr = links.find((u) => /comp[^/]*rules/i.test(u)) || links[0];
   if (!cr) throw new Error('Lien vers le fichier texte des règles introuvable sur ' + PAGE);
   return cr.replace(/ /g, '%20');
