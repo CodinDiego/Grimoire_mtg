@@ -34,6 +34,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Télécharger et compacter les données (cartes, textes FR, règles, miniatures)
         run: node build/build-data.mjs --out data --concurrency 12
+      - name: Télécharger les règles complètes officielles
+        run: node build/build-rules.mjs --out data
       - name: Assembler l'application hors ligne
         run: node build/assemble.mjs --data data --out www
       - name: Archiver

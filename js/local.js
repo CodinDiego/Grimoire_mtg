@@ -188,3 +188,38 @@ export async function searchWithFallback(q, opts = {}) {
 export const meta = async () => (await load()).meta;
 
 export const api = { search, page, card, rulings, random, autocomplete, symbology, collection };
+
+// ---------------------------------------------------------------- Règles complètes officielles (anglais)
+let crP = null;
+
+function prepareCR(cr) {
+  const keywordRule = new Map();
+  const flat = [];
+  for (const [chapter, list] of Object.entries(cr.rules)) {
+    for (const r of list) {
+      r.ch = chapter;
+      r._n = normWord(r.t + ' ' + (r.ex || []).join(' '));
+      flat.push(r);
+      // « 702.9. Flying » : la règle qui définit un mot-clé
+      if ((chapter === '701' || chapter === '702') && /^\d{3}\.\d+$/.test(r.id) && r.t.length < 40 && !/[.:]/.test(r.t)) {
+        keywordRule.set(r.t.toLowerCase(), r.id);
+      }
+    }
+  }
+  cr.flat = flat;
+  cr.keywordRule = keywordRule;
+  cr.chapterTitle = new Map(cr.sections.flatMap((s) => s.chapters.map((c) => [c.n, c.title])));
+  return cr;
+}
+
+/** Règles complètes intégrées à l'application (null si absentes). */
+export function getCR() {
+  if (!crP) crP = getJSON('rules-cr.json').then(prepareCR).catch(() => { crP = null; return null; });
+  return crP;
+}
+
+/** Numéro de la règle officielle qui définit un mot-clé (« Flying » → « 702.9 »). */
+export async function crRuleForKeyword(name) {
+  const cr = await getCR();
+  return cr?.keywordRule.get(String(name).toLowerCase()) || null;
+}

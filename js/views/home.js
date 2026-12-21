@@ -4,23 +4,59 @@ import { listDecks, recentCards } from '../store.js';
 import { deckColors, boardCount, FORMATS } from '../logic.js';
 import { OFFLINE } from '../config.js';
 
-const QUICK_OFFLINE = [
-  ['Contact mortel', 'Contact mortel', 'relevance'],
-  ['« exilez toutes les créatures »', 'exilez toutes les créatures', 'relevance'],
-  ['Commandants populaires', 'is:commander', 'edhrec'],
-  ['Dragons rouges', 't:dragon c:r', 'cmc'],
-  ['Contresorts à 2 manas', 'o:"counter target spell" mv=2', 'name'],
-  ['Vol et lien de vie', 'kw:flying kw:lifelink', 'edhrec'],
+// Exemples de recherche : [catégorie, libellé, requête application, requête site (si différente), tri]
+// Le site cherche dans le texte anglais ; l'application aussi dans le texte français.
+const EXAMPLES = [
+  ['kw', 'Vol', 'Vol'], ['kw', 'Contact mortel', 'Contact mortel'], ['kw', 'Lien de vie', 'Lien de vie'],
+  ['kw', 'Piétinement', 'Piétinement'], ['kw', 'Célérité', 'Célérité'], ['kw', 'Défense talismanique', 'Défense talismanique'],
+  ['kw', 'Indestructible', 'Indestructible'], ['kw', 'Menace', 'Menace'], ['kw', 'Initiative', 'Initiative'],
+  ['kw', 'Double initiative', 'Double initiative'], ['kw', 'Vigilance', 'Vigilance'], ['kw', 'Flash', 'Flash'],
+  ['kw', 'Garde', 'Garde'], ['kw', 'Portée', 'Portée'], ['kw', 'Prouesse', 'Prouesse'], ['kw', 'Cascade', 'Cascade'],
+  ['kw', 'Déluge', 'Déluge'], ['kw', 'Infection', 'Infection'], ['kw', 'Toxique', 'Toxique'], ['kw', 'Persistance', 'Persistance'],
+  ['kw', 'Flashback', 'Flashback'], ['kw', 'Recyclage', 'Recyclage'], ['kw', 'Convocation', 'Convocation'], ['kw', 'Ninjutsu', 'Ninjutsu'],
+  ['kw', 'Équipage', 'Équipage'], ['kw', 'Mutation', 'Mutation'], ['kw', 'Accostage', 'Accostage'], ['kw', 'Regard', 'Regard'],
+  ['txt', 'exilez toutes les créatures', 'exilez toutes les créatures', 'o:"exile all creatures"'],
+  ['txt', 'détruisez toutes les créatures', 'détruisez toutes les créatures', 'o:"destroy all creatures"'],
+  ['txt', 'piochez une carte', 'piochez une carte', 'o:"draw a card"'],
+  ['txt', 'contrecarrez le sort ciblé', 'contrecarrez le sort ciblé', 'o:"counter target spell"'],
+  ['txt', 'jeton Trésor', 'jeton Trésor', 'o:"treasure token"'],
+  ['txt', 'chaque adversaire perd', 'chaque adversaire perd', 'o:"each opponent loses"'],
+  ['txt', 'cherchez dans votre bibliothèque', 'cherchez dans votre bibliothèque', 'o:"search your library"'],
+  ['txt', 'gagnez le contrôle', 'gagnez le contrôle', 'o:"gain control of"'],
+  ['txt', 'tour supplémentaire', 'tour supplémentaire', 'o:"extra turn"'],
+  ['txt', 'copiez le sort', 'copiez sort', 'o:"copy target"'],
+  ['txt', 'mana de n\u2019importe quelle couleur', 'mana de n\u2019importe quelle couleur', 'o:"mana of any color"'],
+  ['txt', 'marqueur +1/+1', 'marqueur +1/+1', 'o:"+1/+1 counter"'],
+  ['txt', 'sacrifiez une créature', 'sacrifiez une créature', 'o:"sacrifice a creature"'],
+  ['txt', 'ne peut pas être contrecarré', 'ne peut pas être contrecarré', 'o:"can\'t be countered"'],
+  ['txt', 'vous gagnez la partie', 'vous gagnez la partie', 'o:"you win the game"'],
+  ['txt', 'depuis votre cimetière', 'depuis votre cimetière', 'o:"from your graveyard"'],
+  ['type', 'Dragons', 't:dragon', null, 'edhrec'], ['type', 'Anges', 't:angel', null, 'edhrec'],
+  ['type', 'Elfes', 't:elf', null, 'edhrec'], ['type', 'Gobelins', 't:goblin', null, 'edhrec'],
+  ['type', 'Vampires', 't:vampire', null, 'edhrec'], ['type', 'Zombies', 't:zombie', null, 'edhrec'],
+  ['type', 'Dinosaures', 't:dinosaur', null, 'edhrec'], ['type', 'Chats', 't:cat', null, 'edhrec'],
+  ['type', 'Planeswalkers', 't:planeswalker', null, 'edhrec'], ['type', 'Équipements', 't:equipment', null, 'edhrec'],
+  ['type', 'Véhicules', 't:vehicle', null, 'edhrec'], ['type', 'Sagas', 't:saga', null, 'edhrec'],
+  ['type', 'Terrains légendaires', 't:legendary t:land', null, 'name'],
+  ['filtre', 'Commandants populaires', 'is:commander', null, 'edhrec'],
+  ['filtre', 'Créatures à 1 mana', 't:creature mv=1', null, 'edhrec'],
+  ['filtre', 'Sorts à 8 manas et plus', 'mv>=8', null, 'cmc'],
+  ['filtre', 'Cinq couleurs', 'c=wubrg', null, 'edhrec'],
+  ['filtre', 'Artefacts incolores', 't:artifact c:c', null, 'edhrec'],
+  ['filtre', 'Rouge et vert', 'c=rg', null, 'edhrec'],
+  ['filtre', 'Grosses créatures', 't:creature pow>=8', null, 'power'],
+  ['filtre', 'Bannies en Modern', 'banned:modern', null, 'name'],
+  ['filtre', 'Pauper', 'f:pauper', null, 'edhrec'],
+  ['filtre', 'Cartes de 1993', 'year=1993', null, 'name'],
+  ['filtre', 'Mythiques blanches', 'r:mythic c:w', null, 'edhrec'],
+  ['filtre', 'Contresorts à 2 manas', 'o:"counter target spell" mv=2', null, 'name'],
 ];
-const QUICK_ONLINE = [
-  ['Commandants populaires', 'is:commander', 'edhrec'],
-  ['Cartes en français', 'lang:fr', 'released'],
-  ['Terrains doubles', 'is:dual', 'name'],
-  ['Dragons rouges', 't:dragon c:r', 'cmc'],
-  ['Contresorts à 2 manas', 'o:"counter target spell" mv=2', 'name'],
-  ['Cartes full art', 'is:full', 'released'],
-];
-const QUICK = OFFLINE ? QUICK_OFFLINE : QUICK_ONLINE;
+const CAT_LABEL = { kw: 'Mot-clé', txt: 'Texte', type: 'Type', filtre: 'Filtre' };
+
+function exampleHref([, , offlineQ, onlineQ, order]) {
+  const q = OFFLINE ? offlineQ : (onlineQ || offlineQ);
+  return `#/search?q=${encodeURIComponent(q)}${order ? `&order=${order}` : ''}`;
+}
 
 export async function homeView(main) {
   const decks = listDecks().slice(0, 4);
@@ -33,10 +69,11 @@ export async function homeView(main) {
         <input type="search" name="q" placeholder="${OFFLINE ? 'Nom, mot-clé (Contact mortel) ou texte (exilez toutes les créatures)…' : 'Nom de carte, mot-clé, ou syntaxe Scryfall (o:draw t:elf)…'}" aria-label="Recherche" enterkeyhint="search">
         <button class="btn primary">Rechercher</button>
       </form>
-      <div class="chips">
-        ${QUICK.map(([l, q, o]) => `<a class="chip" href="#/search?q=${encodeURIComponent(q)}&order=${o}">${esc(l)}</a>`).join('')}
+      <div class="examples" role="region" aria-label="Exemples de recherche" tabindex="0">
         <button class="chip accent" id="random-card">Carte au hasard</button>
+        ${EXAMPLES.map((e) => `<a class="chip ex-${e[0]}" href="${exampleHref(e)}" title="${CAT_LABEL[e[0]]}"><span class="ex-cat">${CAT_LABEL[e[0]]}</span>${esc(e[1])}</a>`).join('')}
       </div>
+      <p class="small muted examples-hint">Faites défiler les exemples vers la droite.</p>
     </section>
 
     <section class="home-grid">

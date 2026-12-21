@@ -104,9 +104,23 @@ export function openModal(title, html, { wide = false, onClose } = {}) {
   body.innerHTML = html;
   d.classList.toggle('wide', wide);
   d._onClose = onClose;
-  if (!d.open) d.showModal();
+  if (!d.open) {
+    d.showModal();
+    // Entrée d'historique : le bouton « retour » (Android, navigateur) ferme la fenêtre
+    try { if (!history.state?.modal) history.pushState({ ...(history.state || {}), modal: true }, ''); } catch {}
+  }
   body.scrollTop = 0;
   return body;
+}
+
+/** Navigation depuis une fenêtre ouverte : la nouvelle page remplace l'entrée d'historique de la fenêtre. */
+export function go(hash) {
+  const d = modal();
+  if (d.open && history.state?.modal) {
+    history.replaceState(null, '', hash);
+    d.close();
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  } else location.hash = hash;
 }
 
 export function closeModal() {
@@ -119,7 +133,9 @@ export function initModal() {
   d.addEventListener('click', (e) => {
     if (e.target === d || e.target.closest('[data-close]')) d.close();
   });
+  window.addEventListener('popstate', () => { if (d.open && !history.state?.modal) d.close(); });
   d.addEventListener('close', () => {
+    if (history.state?.modal) history.back(); // fermeture par la croix : on retire l'entrée ajoutée
     const cb = d._onClose;
     d._onClose = null;
     $('#modal-body').innerHTML = '';

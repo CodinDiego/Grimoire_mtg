@@ -2,13 +2,13 @@
 // (les decks étant stockés localement, ils restent consultables).
 // Stratégie « réseau d'abord » pour recevoir les mises à jour, cache en secours.
 // Les requêtes vers Scryfall ne sont pas interceptées.
-const CACHE = 'grimoire-v2';
+const CACHE = 'grimoire-v3';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/styles.css',
   './js/app.js', './js/api.js', './js/logic.js', './js/store.js', './js/ui.js', './js/components.js',
   './js/glossary.js', './js/importer.js', './js/config.js', './js/local.js', './js/local-search.js',
   './js/views/home.js', './js/views/search.js', './js/views/card.js', './js/views/decks.js',
-  './js/views/deck.js', './js/views/sets.js', './js/views/rules.js',
+  './js/views/deck.js', './js/views/sets.js', './js/views/rules.js', './js/views/cr.js',
   './icons/icon.svg', './icons/icon-192.png',
 ];
 

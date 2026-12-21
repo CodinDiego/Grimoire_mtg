@@ -1,4 +1,4 @@
-import { esc, colorPips, money, openModal, closeModal, confirmModal, toast, download, $, $$ } from '../ui.js';
+import { esc, colorPips, money, openModal, closeModal, confirmModal, toast, download, go, $, $$ } from '../ui.js';
 import { listDecks, createDeck, deleteDeck, duplicateDeck, exportBackup, importBackup } from '../store.js';
 import { FORMATS, deckColors, deckStats } from '../logic.js';
 import { resolveDeckList } from '../importer.js';
@@ -75,8 +75,7 @@ export function decksView(main) {
     $('#nd', body).addEventListener('submit', (e) => {
       e.preventDefault();
       const d = createDeck({ name: e.target.name.value.trim() || 'Nouveau deck', format: e.target.format.value });
-      closeModal();
-      location.hash = '#/deck/' + d.id;
+      go('#/deck/' + d.id);
     });
   }
 
@@ -102,9 +101,8 @@ export function decksView(main) {
         const { entries, missing } = await resolveDeckList(form.list.value, (m) => { status.textContent = m; });
         if (!entries.length) { status.textContent = 'Aucune carte reconnue.'; btn.disabled = false; return; }
         const d = createDeck({ name: form.name.value.trim() || 'Deck importé', format: form.format.value, cards: entries });
-        closeModal();
         toast(missing.length ? `Import terminé, ${missing.length} ligne(s) non reconnue(s) : ${missing.map((m) => m.name).slice(0, 5).join(', ')}` : 'Import terminé', missing.length ? 'warn' : '');
-        location.hash = '#/deck/' + d.id;
+        go('#/deck/' + d.id);
       } catch (err) { status.textContent = err.message; btn.disabled = false; }
     });
   }
